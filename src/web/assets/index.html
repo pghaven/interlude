@@ -1,0 +1,506 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interlude</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+</head>
+<body>
+    <!-- Theme Toggle -->
+    <button id="theme-toggle" class="theme-toggle icon-btn" type="button" aria-label="Toggle theme">
+        <span id="theme-icon">🌙</span>
+    </button>
+
+    <!-- Podcast Mixer Settings Button (Mobile Only) -->
+    <button id="pm-settings-btn" class="pm-settings-btn icon-btn hidden" type="button" aria-label="Open settings">
+        ⚙️
+    </button>
+
+    <div class="signin-bar">
+        <span id="signed-in-as" class="signin-bar-name"></span>
+        <button id="sign-out-btn" class="btn-ghost" type="button">Sign out</button>
+    </div>
+
+    <main class="container">
+        <div id="no-podcasts-banner" class="signin-banner hidden" role="alert">Your Navidrome account can't see the Podcasts library. Ask your Navidrome admin for access.</div>
+        <header>
+            <h1 class="app-title">
+                <svg class="app-logo" width="36" height="36" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                    <defs>
+                        <filter id="i-hdr-glow">
+                            <feGaussianBlur stdDeviation="1" result="blur"/>
+                            <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+                        </filter>
+                    </defs>
+                    <rect x="3"  y="3" width="11" height="30" rx="2.5" fill="var(--color-accent-primary)"   opacity="0.9"/>
+                    <rect x="22" y="3" width="11" height="30" rx="2.5" fill="var(--color-accent-primary)"   opacity="0.9"/>
+                    <rect x="13" y="3" width="2"  height="30"          fill="var(--color-accent-secondary)" opacity="0.5" filter="url(#i-hdr-glow)"/>
+                    <rect x="21" y="3" width="2"  height="30"          fill="var(--color-accent-secondary)" opacity="0.5" filter="url(#i-hdr-glow)"/>
+                </svg>
+                Interlude
+            </h1>
+            <p>Podcast management and blended playlist mixer for Navidrome</p>
+        </header>
+
+        <!-- Mode Switcher -->
+        <nav class="mode-tabs">
+            <button class="mode-tab active" data-mode="podcast-mixer">Podcast Mixer</button>
+            <button class="mode-tab" id="podcast-downloads-tab" data-tab="podcast-downloads" data-mode="podcast-downloads">Podcast Downloads</button>
+        </nav>
+
+        <!-- Podcast Mixer View -->
+        <div id="podcast-mixer-view">
+
+            <!-- Sticky Header -->
+            <div class="pm-sticky-header">
+                <h2 class="pm-header-title">
+                    <span>🎵</span>
+                    <span>Podcast Mix</span>
+                </h2>
+
+                <div class="pm-mix-row">
+                    <select id="pm-mix-selector" class="pm-mix-selector" title="Active mix"></select>
+                    <button id="pm-mix-add-btn" class="pm-mix-action-btn" type="button" title="New mix">＋</button>
+                    <button id="pm-mix-rename-btn" class="pm-mix-action-btn" type="button" title="Rename mix">✏️</button>
+                    <button id="pm-mix-default-btn" class="pm-mix-action-btn" type="button" title="Set as default mix">⭐</button>
+                    <button id="pm-mix-delete-btn" class="pm-mix-action-btn pm-mix-delete-btn" type="button" title="Delete mix">🗑</button>
+                </div>
+
+                <button id="pm-update-btn" class="pm-update-btn" type="button">
+                    🔄 Update Playlist
+                </button>
+
+                <div id="pm-last-run" class="pm-last-run"></div>
+
+                <div id="pm-status" class="pm-status hidden">
+                    <div class="pm-status-header">
+                        <span id="pm-status-icon"></span>
+                        <span id="pm-status-title"></span>
+                    </div>
+                    <div id="pm-status-log" class="pm-status-log"></div>
+                    <div id="pm-status-summary" class="pm-status-summary"></div>
+                </div>
+            </div>
+
+            <!-- Track List -->
+            <div id="pm-track-list-container">
+                <div class="pm-track-list-empty">
+                    <p>No tracks yet. Click "Update Playlist" to generate your mix.</p>
+                </div>
+            </div>
+
+            <!-- Floating Action Button -->
+            <button id="pm-mark-played-fab" class="fab" type="button">
+                ✓ Mark Played (<span id="pm-selected-count">0</span>)
+            </button>
+
+            <!-- Settings Sheet -->
+            <div id="settings-overlay" class="settings-overlay"></div>
+            <div id="settings-sheet" class="settings-sheet">
+                <!-- Handle for drag-to-close -->
+                <div class="settings-sheet-handle"></div>
+
+                <!-- Header -->
+                <div class="settings-sheet-header">
+                    <h3 class="settings-sheet-title">
+                        <span>⚙️</span>
+                        <span>Settings</span>
+                    </h3>
+                    <button id="settings-close-btn" class="settings-sheet-close icon-btn" type="button">
+                        ×
+                    </button>
+                </div>
+
+                <!-- Body -->
+                <div class="settings-sheet-body">
+                    <!-- Headline Ratio Section: hidden for a mix with no headline podcasts (#16) -->
+                    <section class="settings-section" id="headline-ratio-section">
+                        <h4 class="settings-section-title">Headline Ratio</h4>
+                        <p class="settings-section-hint">Applies to podcasts in the Headline zone.</p>
+
+                        <!-- Preset Buttons -->
+                        <div class="preset-buttons">
+                            <button type="button" class="preset-btn" data-ratio="1:1">1:1</button>
+                            <button type="button" class="preset-btn" data-ratio="1:2">1:2</button>
+                            <button type="button" class="preset-btn active" data-ratio="1:3">1:3</button>
+                            <button type="button" class="preset-btn" data-ratio="1:4">1:4</button>
+                            <button type="button" class="preset-btn" data-ratio="1:5">1:5</button>
+                            <button type="button" class="preset-btn" data-ratio="custom">Custom</button>
+                        </div>
+
+                        <!-- Custom Ratio Controls -->
+                        <div class="ratio-control">
+                            <div class="ratio-control-label">
+                                <span>🎙️</span>
+                                <span>Podcast Tracks</span>
+                            </div>
+                            <div class="ratio-slider-group">
+                                <input type="range" id="podcast-tracks-slider" min="1" max="10" value="1">
+                                <input type="number" id="podcast-tracks-number" min="1" max="10" value="1">
+                            </div>
+                        </div>
+
+                        <div class="ratio-control">
+                            <div class="ratio-control-label">
+                                <span>🎵</span>
+                                <span>Music Tracks</span>
+                            </div>
+                            <div class="ratio-slider-group">
+                                <input type="range" id="music-tracks-slider" min="1" max="10" value="3">
+                                <input type="number" id="music-tracks-number" min="1" max="10" value="3">
+                            </div>
+                        </div>
+
+                        <!-- Lead-in Tracks -->
+                        <div class="ratio-control">
+                            <div class="ratio-control-label">
+                                <span>🎼</span>
+                                <span>Podcast Lead-in Tracks</span>
+                            </div>
+                            <div class="ratio-slider-group">
+                                <input type="range" id="leadin-tracks-slider" min="0" max="5" value="0">
+                                <input type="number" id="leadin-tracks-number" min="0" max="5" value="0">
+                            </div>
+                        </div>
+
+                        <!-- Blend Preview -->
+                        <div class="blend-preview">
+                            <div class="blend-preview-label">Preview Pattern</div>
+                            <div id="blend-preview-pattern" class="blend-preview-pattern">
+                                🎵 🎵 🎵 🎙️ 🎵 🎵 🎵 🎙️
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Discovery Ratio Section: hidden for a mix with no discovery podcasts -->
+                    <section class="settings-section" id="discovery-ratio-section" style="display:none">
+                        <h4 class="settings-section-title">Discovery Ratio</h4>
+                        <p class="settings-section-hint">Applies to podcasts in the Discovery zone, after the headline block. No lead-in.</p>
+                        <div class="ratio-control">
+                            <div class="ratio-control-label">
+                                <span>🎙️</span>
+                                <span>Podcast Tracks</span>
+                            </div>
+                            <div class="ratio-slider-group">
+                                <input type="range" id="discovery-podcast-slider" min="1" max="10" value="3">
+                                <input type="number" id="discovery-podcast-number" min="1" max="10" value="3">
+                            </div>
+                        </div>
+                        <div class="ratio-control">
+                            <div class="ratio-control-label">
+                                <span>🎵</span>
+                                <span>Music Tracks</span>
+                            </div>
+                            <div class="ratio-slider-group">
+                                <input type="range" id="discovery-music-slider" min="1" max="10" value="1">
+                                <input type="number" id="discovery-music-number" min="1" max="10" value="1">
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- Shuffle Music Toggle -->
+                    <section class="settings-section">
+                        <h4 class="settings-section-title">Music Playback</h4>
+                        <div class="field-group">
+                            <label class="toggle-label">
+                                <input type="checkbox" id="shuffle-music-toggle">
+                                <span>Shuffle music tracks</span>
+                            </label>
+                            <p class="field-hint">When enabled, music tracks are randomly shuffled each time the playlist is generated.</p>
+                        </div>
+                    </section>
+
+                    <!-- Podcasts Section -->
+                    <section class="settings-section">
+                        <h4 class="settings-section-title">Podcasts</h4>
+
+                        <!-- Subscription List -->
+                        <div id="subscription-list" class="subscription-list">
+                            <!-- Subscription items will be populated by JavaScript -->
+                        </div>
+
+                        <!-- Add Subscription Form -->
+                        <div class="field-group">
+                            <label for="podcast-search">Add Podcast Subscription</label>
+                            <div class="autocomplete-wrapper">
+                                <input
+                                    type="text"
+                                    id="podcast-search"
+                                    placeholder="Search for podcast..."
+                                    autocomplete="off">
+                                <div id="podcast-results" class="autocomplete-results"></div>
+                            </div>
+                            <div id="podcast-selection" class="selection-display">
+                                <span class="selection-display-text"></span>
+                                <button type="button" class="selection-display-remove">Remove</button>
+                            </div>
+                        </div>
+
+                        <!-- Mode Selection -->
+                        <div class="field-group">
+                            <label for="podcast-mode-select">Episode Mode</label>
+                            <select id="podcast-mode-select">
+                                <option value="latest">Latest Episode</option>
+                                <option value="all_unplayed">All Unplayed</option>
+                            </select>
+                        </div>
+
+                        <!-- Add Button -->
+                        <button id="add-subscription-btn" class="add-subscription-btn" type="button" disabled>
+                            <span>+</span>
+                            <span>Add Subscription</span>
+                        </button>
+                    </section>
+
+                    <!-- Hidden Episodes Section -->
+                    <section class="settings-section" id="hidden-episodes-section">
+                        <h4 class="settings-section-title">Hidden episodes</h4>
+                        <p class="settings-section-hint">Hidden episodes are left out of your mixes only. A change takes effect on the next Update.</p>
+                        <div id="hidden-episodes-list" class="hidden-episodes-list"></div>
+                    </section>
+
+                    <!-- Music Playlist Section -->
+                    <section class="settings-section">
+                        <h4 class="settings-section-title">Music Playlist</h4>
+
+                        <!-- Playlist Search -->
+                        <div class="field-group">
+                            <label for="music-playlist-search">Select Music Playlist</label>
+                            <div class="autocomplete-wrapper">
+                                <input
+                                    type="text"
+                                    id="music-playlist-search"
+                                    placeholder="Search for playlist..."
+                                    autocomplete="off">
+                                <div id="music-playlist-results" class="autocomplete-results"></div>
+                            </div>
+                            <div id="music-playlist-selection" class="selection-display">
+                                <span class="selection-display-text"></span>
+                                <button type="button" class="selection-display-remove">Remove</button>
+                            </div>
+                        </div>
+
+                        <!-- Output Playlist Name -->
+                        <div class="field-group">
+                            <label for="output-playlist-name">Output Playlist Name</label>
+                            <input
+                                type="text"
+                                id="output-playlist-name"
+                                placeholder="Podcast Mix"
+                                value="Podcast Mix">
+                        </div>
+
+                        <!-- Save Button -->
+                        <button id="save-config-btn" type="button">
+                            💾 Save Configuration
+                        </button>
+                    </section>
+                </div>
+            </div>
+
+            <!-- Rename Mix Modal -->
+            <div id="pm-rename-mix-overlay" class="pm-modal-overlay hidden">
+                <div class="pm-modal-box">
+                    <h3>Rename Mix</h3>
+                    <div class="field-group">
+                        <label for="pm-rename-mix-name">Mix Name</label>
+                        <input type="text" id="pm-rename-mix-name" autocomplete="off">
+                    </div>
+                    <p id="pm-rename-mix-error" class="pm-modal-error"></p>
+                    <div class="pm-modal-actions">
+                        <button type="button" id="pm-rename-mix-cancel-btn" class="pm-modal-cancel-btn">Cancel</button>
+                        <button type="button" id="pm-rename-mix-submit-btn" class="pm-modal-submit-btn">Rename</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Create Mix Modal -->
+            <div id="pm-create-mix-overlay" class="pm-modal-overlay hidden">
+                <div class="pm-modal-box">
+                    <h3>New Podcast Mix</h3>
+                    <div class="field-group">
+                        <label for="pm-new-mix-name">Mix Name</label>
+                        <input type="text" id="pm-new-mix-name" placeholder="e.g. Commute, Weekend…" autocomplete="off">
+                    </div>
+                    <p id="pm-create-mix-error" class="pm-modal-error"></p>
+                    <div class="pm-modal-actions">
+                        <button type="button" id="pm-create-mix-cancel-btn" class="pm-modal-cancel-btn">Cancel</button>
+                        <button type="button" id="pm-create-mix-submit-btn" class="pm-modal-submit-btn">Create Mix</button>
+                    </div>
+                </div>
+            </div>
+
+        </div><!-- /podcast-mixer-view -->
+
+        <div id="podcast-downloads-panel" class="tab-panel hidden">
+
+          <!-- Header bar -->
+          <div class="pd-header">
+            <h2>Podcast Downloads</h2>
+            <button class="btn-primary" id="pd-add-feed-btn">+ Add Feed</button>
+          </div>
+          <p id="pd-add-notice" class="settings-section-hint hidden" role="status"></p>
+
+          <!-- Feeds table -->
+          <div class="pd-table-container">
+            <table class="pd-feeds-table">
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Publisher</th>
+                  <th>Episodes</th>
+                  <th>Speed</th>
+                  <th>Retention</th>
+                  <th>Last Checked</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="pd-feeds-tbody">
+                <tr><td colspan="7" class="pd-empty">Loading feeds…</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Trending Podcasts Section -->
+          <details id="pd-trending-section" class="pd-trending-section">
+            <summary class="pd-trending-summary" id="pd-trending-summary">
+              <span>Trending Podcasts</span>
+              <button class="btn-ghost" id="pd-trending-refresh">Refresh</button>
+            </summary>
+            <div id="pd-trending-results" class="pd-search-results-area" style="padding-bottom:0.75rem"></div>
+          </details>
+
+          <!-- Add Feed Modal -->
+          <div id="pd-add-modal" class="pd-modal-overlay" style="display:none">
+            <div class="pd-modal">
+              <h3>Add Podcast Feed</h3>
+              <div class="pd-tab-bar">
+                <button class="pd-tab active" id="pd-tab-search">Search</button>
+                <button class="pd-tab" id="pd-tab-manual">Manual URL</button>
+              </div>
+
+              <!-- Search tab -->
+              <div id="pd-tab-search-panel">
+                <div style="display:flex;gap:0.5rem;margin-bottom:0.75rem">
+                  <input type="text" id="pd-search-query" placeholder="Search podcasts by name…" class="pd-input" style="margin-top:0">
+                  <button class="btn-primary" id="pd-search-btn" style="white-space:nowrap">Search</button>
+                </div>
+                <div id="pd-search-results" class="pd-search-results-area"></div>
+                <div class="pd-modal-actions">
+                  <button class="btn-secondary" id="pd-search-cancel">Cancel</button>
+                </div>
+              </div>
+
+              <!-- Manual URL tab -->
+              <div id="pd-tab-manual-panel" style="display:none">
+                <label>RSS URL
+                  <input type="url" id="pd-add-rss-url" placeholder="https://example.com/podcast.xml" class="pd-input">
+                </label>
+                <details class="pd-settings-section admin-only">
+                  <summary>Settings (optional)</summary>
+                  <label>Playback Speed
+                    <input type="number" id="pd-add-speed" placeholder="e.g. 1.5 (default: off)" min="0.5" max="3.0" step="0.05" class="pd-input">
+                  </label>
+                  <label class="pd-checkbox-label">
+                    <input type="checkbox" id="pd-add-silence"> Enable silence removal
+                  </label>
+                  <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><input type="checkbox" id="pd-add-transcription"><span>Generate synchronized lyrics (transcript)</span></label>
+                  <!-- SponsorBlock -->
+                  <hr style="border:none;border-top:1px solid var(--border);margin:12px 0">
+                  <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                    <input type="checkbox" id="pd-add-sponsorblock">
+                    <span>Remove sponsor segments (SponsorBlock)</span>
+                  </label>
+                  <div id="pd-add-sb-categories" style="display:none;margin-left:24px;margin-bottom:8px;">
+                    <div style="margin-bottom:4px;font-size:0.85em;color:var(--text-muted)">Categories to skip:</div>
+                    <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-add-sb-cat" value="sponsor" checked> Sponsor</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-add-sb-cat" value="selfpromo"> Self-promo</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-add-sb-cat" value="intro"> Intro</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-add-sb-cat" value="outro"> Outro</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-add-sb-cat" value="interaction"> Interaction reminder</label>
+                    <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-add-sb-cat" value="filler"> Filler</label>
+                  </div>
+                  <div id="pd-add-sb-yturl" style="display:none;margin-bottom:8px;">
+                    <label style="display:block;margin-bottom:4px;font-size:0.85em;">YouTube Channel URL (optional)</label>
+                    <input type="url" id="pd-add-youtube-channel-url" placeholder="https://youtube.com/@ChannelName" class="pd-input">
+                  </div>
+                  <label>Max Episodes (override global)
+                    <input type="number" id="pd-add-max-episodes" placeholder="e.g. 20" min="1" max="1000" class="pd-input">
+                  </label>
+                  <label>Max Age in Days (override global)
+                    <input type="number" id="pd-add-max-age" placeholder="e.g. 60" min="1" max="3650" class="pd-input">
+                  </label>
+                  <label>Check every (minutes)
+                    <input type="number" id="pd-add-check-interval" placeholder="30" min="5" class="pd-input">
+                  </label>
+                </details>
+                <p class="pd-error" id="pd-add-error"></p>
+                <div class="pd-modal-actions">
+                  <button class="btn-secondary" id="pd-add-cancel">Cancel</button>
+                  <button class="btn-primary" id="pd-add-submit">Add Feed</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Edit Settings Modal -->
+          <div id="pd-edit-modal" class="pd-modal-overlay" style="display:none">
+            <div class="pd-modal">
+              <h3>Feed Settings</h3>
+              <p class="pd-edit-feed-title" id="pd-edit-title"></p>
+              <label>Playback Speed
+                <input type="number" id="pd-edit-speed" placeholder="Leave blank to disable" min="0.5" max="3.0" step="0.05" class="pd-input">
+              </label>
+              <label class="pd-checkbox-label">
+                <input type="checkbox" id="pd-edit-silence"> Enable silence removal
+              </label>
+              <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;"><input type="checkbox" id="pd-edit-transcription"><span>Generate synchronized lyrics (transcript)</span></label>
+              <!-- SponsorBlock -->
+              <hr style="border:none;border-top:1px solid var(--border);margin:12px 0">
+              <label style="display:flex;align-items:center;gap:8px;margin-bottom:8px;">
+                <input type="checkbox" id="pd-edit-sponsorblock">
+                <span>Remove sponsor segments (SponsorBlock)</span>
+              </label>
+              <div id="pd-edit-sb-categories" style="display:none;margin-left:24px;margin-bottom:8px;">
+                <div style="margin-bottom:4px;font-size:0.85em;color:var(--text-muted)">Categories to skip:</div>
+                <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-edit-sb-cat" value="sponsor" checked> Sponsor</label>
+                <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-edit-sb-cat" value="selfpromo"> Self-promo</label>
+                <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-edit-sb-cat" value="intro"> Intro</label>
+                <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-edit-sb-cat" value="outro"> Outro</label>
+                <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-edit-sb-cat" value="interaction"> Interaction reminder</label>
+                <label style="display:flex;align-items:center;gap:6px;margin-bottom:4px;"><input type="checkbox" class="pd-edit-sb-cat" value="filler"> Filler</label>
+              </div>
+              <div id="pd-edit-sb-yturl" style="display:none;margin-bottom:8px;">
+                <label style="display:block;margin-bottom:4px;font-size:0.85em;">YouTube Channel URL (optional)</label>
+                <div style="display:flex;gap:8px;">
+                  <input type="url" id="pd-edit-youtube-channel-url" placeholder="https://youtube.com/@ChannelName" class="pd-input" style="flex:1">
+                  <button type="button" id="pd-edit-clear-yt" class="btn-secondary" style="padding:0 10px">✕</button>
+                </div>
+              </div>
+              <label>Max Episodes (leave blank to use global)
+                <input type="number" id="pd-edit-max-episodes" placeholder="Global default" min="1" max="1000" class="pd-input">
+              </label>
+              <label>Max Age in Days (leave blank to use global)
+                <input type="number" id="pd-edit-max-age" placeholder="Global default" min="1" max="3650" class="pd-input">
+              </label>
+              <label>Check every (minutes)
+                <input type="number" id="pd-edit-check-interval" placeholder="unchanged if blank" min="5" class="pd-input">
+              </label>
+              <p class="pd-error" id="pd-edit-error"></p>
+              <div class="pd-modal-actions">
+                <button class="btn-secondary" id="pd-edit-cancel">Cancel</button>
+                <button class="btn-primary" id="pd-edit-submit">Save</button>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /podcast-downloads-panel -->
+
+    </main>
+
+    <script src="/app.js"></script>
+    <script src="/podcast-downloads.js"></script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+# Test-only dependencies. Installed alongside requirements.txt into the CI
+# virtualenv by scripts/ci/pytest-service.sh; never installed into the
+# production venv.
+#
+# These live in a file rather than inline in the CI script so that the cached
+# venv's key covers them: changing a pin here rebuilds the venv.
+pytest
+
+# httpx >= 0.28 dropped the `app=` kwarg that starlette 0.36.3's TestClient
+# passes, which breaks every TestClient-based test.
+httpx<0.28

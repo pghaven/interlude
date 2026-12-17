@@ -1,0 +1,167 @@
+table interlude_sessions
+column interlude_sessions.can_see_podcasts boolean not null default true
+column interlude_sessions.created_at timestamp with time zone not null default now()
+column interlude_sessions.expires_at timestamp with time zone not null
+column interlude_sessions.id_hash text not null
+column interlude_sessions.subsonic_credential_enc bytea not null
+column interlude_sessions.user_id integer not null
+constraint interlude_sessions interlude_sessions_pkey p PRIMARY KEY (id_hash)
+constraint interlude_sessions interlude_sessions_user_id_fkey f FOREIGN KEY (user_id) REFERENCES interlude_users(id) ON DELETE CASCADE
+index CREATE UNIQUE INDEX interlude_sessions_pkey ON public.interlude_sessions USING btree (id_hash)
+table interlude_users
+column interlude_users.created_at timestamp with time zone not null default now()
+column interlude_users.id integer not null default nextval('interlude_users_id_seq'::regclass)
+column interlude_users.is_admin boolean not null default false
+column interlude_users.last_login_at timestamp with time zone null
+column interlude_users.navidrome_username text not null
+constraint interlude_users interlude_users_navidrome_username_key u UNIQUE (navidrome_username)
+constraint interlude_users interlude_users_pkey p PRIMARY KEY (id)
+index CREATE UNIQUE INDEX interlude_users_navidrome_username_key ON public.interlude_users USING btree (navidrome_username)
+index CREATE UNIQUE INDEX interlude_users_pkey ON public.interlude_users USING btree (id)
+sequence interlude_users_id_seq integer start 1 increment 1 owned by interlude_users.id
+table podcast_episode_hides
+column podcast_episode_hides.created_at timestamp with time zone not null default now()
+column podcast_episode_hides.navidrome_song_id text not null
+column podcast_episode_hides.user_id integer not null
+constraint podcast_episode_hides podcast_episode_hides_pkey p PRIMARY KEY (user_id, navidrome_song_id)
+constraint podcast_episode_hides podcast_episode_hides_user_id_fkey f FOREIGN KEY (user_id) REFERENCES interlude_users(id) ON DELETE CASCADE
+index CREATE UNIQUE INDEX podcast_episode_hides_pkey ON public.podcast_episode_hides USING btree (user_id, navidrome_song_id)
+table podcast_episode_tombstones
+column podcast_episode_tombstones.deleted_at timestamp with time zone not null default now()
+column podcast_episode_tombstones.feed_id integer not null
+column podcast_episode_tombstones.guid text not null
+column podcast_episode_tombstones.reason text not null
+column podcast_episode_tombstones.title text null
+constraint podcast_episode_tombstones podcast_episode_tombstones_feed_id_fkey f FOREIGN KEY (feed_id) REFERENCES podcast_feeds(id) ON DELETE CASCADE
+constraint podcast_episode_tombstones podcast_episode_tombstones_pkey p PRIMARY KEY (feed_id, guid)
+index CREATE INDEX idx_podcast_episode_tombstones_deleted_at ON public.podcast_episode_tombstones USING btree (deleted_at DESC)
+index CREATE UNIQUE INDEX podcast_episode_tombstones_pkey ON public.podcast_episode_tombstones USING btree (feed_id, guid)
+table podcast_episodes
+column podcast_episodes.artwork_url text null
+column podcast_episodes.audio_url text null
+column podcast_episodes.created_at timestamp with time zone not null default now()
+column podcast_episodes.delete_attempts integer not null default 0
+column podcast_episodes.delete_error text null
+column podcast_episodes.delete_requested_at timestamp with time zone null
+column podcast_episodes.description text null
+column podcast_episodes.download_progress_bytes bigint null
+column podcast_episodes.downloaded_at timestamp with time zone null
+column podcast_episodes.duration_seconds integer null
+column podcast_episodes.error_message text null
+column podcast_episodes.feed_id integer not null
+column podcast_episodes.file_size_bytes bigint null
+column podcast_episodes.final_path text null
+column podcast_episodes.guid text not null
+column podcast_episodes.id integer not null default nextval('podcast_episodes_id_seq'::regclass)
+column podcast_episodes.navidrome_track_id text null
+column podcast_episodes.original_path text null
+column podcast_episodes.processing_settings_hash text null
+column podcast_episodes.published_at timestamp with time zone null
+column podcast_episodes.retry_count integer not null default 0
+column podcast_episodes.sponsorblock_segments jsonb null
+column podcast_episodes.sponsorblock_status text null
+column podcast_episodes.staging_path text null
+column podcast_episodes.status text not null
+column podcast_episodes.title text null
+column podcast_episodes.transcript_error text null
+column podcast_episodes.transcript_status character varying(20) null
+column podcast_episodes.updated_at timestamp with time zone not null default now()
+column podcast_episodes.youtube_video_id text null
+constraint podcast_episodes podcast_episodes_feed_id_fkey f FOREIGN KEY (feed_id) REFERENCES podcast_feeds(id) ON DELETE CASCADE
+constraint podcast_episodes podcast_episodes_feed_id_guid_key u UNIQUE (feed_id, guid)
+constraint podcast_episodes podcast_episodes_pkey p PRIMARY KEY (id)
+constraint podcast_episodes podcast_episodes_sponsorblock_status_check c CHECK ((sponsorblock_status = ANY (ARRAY['pending'::text, 'found'::text, 'not_found'::text, 'no_youtube_id'::text])))
+constraint podcast_episodes podcast_episodes_status_check c CHECK ((status = ANY (ARRAY['pending'::text, 'downloading'::text, 'staged'::text, 'processed'::text, 'completed'::text, 'failed'::text, 'reprocessing'::text])))
+index CREATE INDEX idx_podcast_episodes_delete_requested ON public.podcast_episodes USING btree (delete_requested_at) WHERE (delete_requested_at IS NOT NULL)
+index CREATE INDEX idx_podcast_episodes_feed_id ON public.podcast_episodes USING btree (feed_id)
+index CREATE INDEX idx_podcast_episodes_published_at ON public.podcast_episodes USING btree (published_at)
+index CREATE INDEX idx_podcast_episodes_status ON public.podcast_episodes USING btree (status)
+index CREATE UNIQUE INDEX podcast_episodes_feed_id_guid_key ON public.podcast_episodes USING btree (feed_id, guid)
+index CREATE UNIQUE INDEX podcast_episodes_pkey ON public.podcast_episodes USING btree (id)
+sequence podcast_episodes_id_seq integer start 1 increment 1 owned by podcast_episodes.id
+table podcast_feeds
+column podcast_feeds.artwork_content_type character varying(50) null
+column podcast_feeds.artwork_data bytea null
+column podcast_feeds.artwork_url text null
+column podcast_feeds.check_interval_minutes integer not null default 30
+column podcast_feeds.created_at timestamp with time zone not null default now()
+column podcast_feeds.description text null
+column podcast_feeds.id integer not null default nextval('podcast_feeds_id_seq'::regclass)
+column podcast_feeds.last_checked_at timestamp with time zone null
+column podcast_feeds.last_error text null
+column podcast_feeds.max_age_days_override integer null
+column podcast_feeds.max_episodes_override integer null
+column podcast_feeds.playback_speed real null
+column podcast_feeds.publisher text null
+column podcast_feeds.remove_requested_at timestamp with time zone null
+column podcast_feeds.retry_count integer not null default 0
+column podcast_feeds.rss_url text not null
+column podcast_feeds.silence_removal_enabled boolean not null default false
+column podcast_feeds.sponsorblock_categories text[] not null default '{sponsor}'::text[]
+column podcast_feeds.sponsorblock_enabled boolean not null default false
+column podcast_feeds.title text null
+column podcast_feeds.transcription_enabled boolean not null default false
+column podcast_feeds.updated_at timestamp with time zone not null default now()
+column podcast_feeds.youtube_channel_url text null
+constraint podcast_feeds podcast_feeds_pkey p PRIMARY KEY (id)
+constraint podcast_feeds podcast_feeds_rss_url_key u UNIQUE (rss_url)
+index CREATE INDEX idx_podcast_feeds_last_checked ON public.podcast_feeds USING btree (last_checked_at)
+index CREATE UNIQUE INDEX podcast_feeds_pkey ON public.podcast_feeds USING btree (id)
+index CREATE UNIQUE INDEX podcast_feeds_rss_url_key ON public.podcast_feeds USING btree (rss_url)
+sequence podcast_feeds_id_seq integer start 1 increment 1 owned by podcast_feeds.id
+table podcast_mix_subscriptions
+column podcast_mix_subscriptions.enabled boolean not null default true
+column podcast_mix_subscriptions.last_episode_played_at timestamp with time zone null
+column podcast_mix_subscriptions.mix_id integer not null
+column podcast_mix_subscriptions.section text not null default 'headline'::text
+column podcast_mix_subscriptions.sort_order integer not null default 0
+column podcast_mix_subscriptions.subscription_id integer not null
+constraint podcast_mix_subscriptions podcast_mix_subscriptions_mix_id_fkey f FOREIGN KEY (mix_id) REFERENCES podcast_mixes(id) ON DELETE CASCADE
+constraint podcast_mix_subscriptions podcast_mix_subscriptions_pkey p PRIMARY KEY (mix_id, subscription_id)
+constraint podcast_mix_subscriptions podcast_mix_subscriptions_section_check c CHECK ((section = ANY (ARRAY['headline'::text, 'discovery'::text])))
+constraint podcast_mix_subscriptions podcast_mix_subscriptions_subscription_id_fkey f FOREIGN KEY (subscription_id) REFERENCES podcast_subscriptions(id) ON DELETE CASCADE
+index CREATE UNIQUE INDEX podcast_mix_subscriptions_pkey ON public.podcast_mix_subscriptions USING btree (mix_id, subscription_id)
+table podcast_mixes
+column podcast_mixes.blend_lead_in integer not null default 4
+column podcast_mixes.blend_ratio_music integer not null default 1
+column podcast_mixes.blend_ratio_podcast integer not null default 3
+column podcast_mixes.created_at timestamp with time zone not null default now()
+column podcast_mixes.discovery_blend_ratio_music integer not null default 1
+column podcast_mixes.discovery_blend_ratio_podcast integer not null default 3
+column podcast_mixes.id integer not null default nextval('podcast_mixes_id_seq'::regclass)
+column podcast_mixes.is_default boolean not null default false
+column podcast_mixes.last_run_at timestamp with time zone null
+column podcast_mixes.music_playlist_id text not null default ''::text
+column podcast_mixes.name text not null
+column podcast_mixes.podcast_playlist_name text not null default 'Podcasts - Daily Drive'::text
+column podcast_mixes.shuffle_music boolean not null default false
+column podcast_mixes.updated_at timestamp with time zone not null default now()
+column podcast_mixes.user_id integer not null
+constraint podcast_mixes podcast_mixes_pkey p PRIMARY KEY (id)
+constraint podcast_mixes podcast_mixes_positive_ratios c CHECK (((blend_ratio_music > 0) AND (blend_ratio_podcast > 0) AND (discovery_blend_ratio_music > 0) AND (discovery_blend_ratio_podcast > 0) AND (blend_lead_in >= 0))) NOT VALID
+constraint podcast_mixes podcast_mixes_user_id_fkey f FOREIGN KEY (user_id) REFERENCES interlude_users(id) ON DELETE CASCADE
+index CREATE UNIQUE INDEX podcast_mixes_one_default_per_user ON public.podcast_mixes USING btree (user_id) NULLS NOT DISTINCT WHERE is_default
+index CREATE UNIQUE INDEX podcast_mixes_pkey ON public.podcast_mixes USING btree (id)
+index CREATE UNIQUE INDEX podcast_mixes_user_name ON public.podcast_mixes USING btree (user_id, name) NULLS NOT DISTINCT
+sequence podcast_mixes_id_seq integer start 1 increment 1 owned by podcast_mixes.id
+table podcast_pending_purges
+column podcast_pending_purges.created_at timestamp with time zone not null default now()
+column podcast_pending_purges.navidrome_path text not null
+constraint podcast_pending_purges podcast_pending_purges_pkey p PRIMARY KEY (navidrome_path)
+index CREATE UNIQUE INDEX podcast_pending_purges_pkey ON public.podcast_pending_purges USING btree (navidrome_path)
+table podcast_subscriptions
+column podcast_subscriptions.album_id text not null
+column podcast_subscriptions.created_at timestamp with time zone not null default now()
+column podcast_subscriptions.enabled boolean not null default true
+column podcast_subscriptions.id integer not null default nextval('podcast_subscriptions_id_seq'::regclass)
+column podcast_subscriptions.mode text not null default 'latest'::text
+column podcast_subscriptions.name text not null
+column podcast_subscriptions.sort_order integer not null default 0
+column podcast_subscriptions.updated_at timestamp with time zone not null default now()
+column podcast_subscriptions.user_id integer not null
+constraint podcast_subscriptions podcast_subscriptions_mode_check c CHECK ((mode = ANY (ARRAY['latest'::text, 'all_unplayed'::text])))
+constraint podcast_subscriptions podcast_subscriptions_pkey p PRIMARY KEY (id)
+constraint podcast_subscriptions podcast_subscriptions_user_id_fkey f FOREIGN KEY (user_id) REFERENCES interlude_users(id) ON DELETE CASCADE
+index CREATE UNIQUE INDEX podcast_subscriptions_pkey ON public.podcast_subscriptions USING btree (id)
+index CREATE UNIQUE INDEX podcast_subscriptions_user_album ON public.podcast_subscriptions USING btree (user_id, album_id) NULLS NOT DISTINCT
+sequence podcast_subscriptions_id_seq integer start 1 increment 1 owned by podcast_subscriptions.id

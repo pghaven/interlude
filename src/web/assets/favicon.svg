@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <style>
+      .i-bg  { fill: #2a221c; }
+      .i-cur { fill: #f59e0b; }
+      @media (prefers-color-scheme: light) {
+        .i-bg  { fill: #fde68a; }
+        .i-cur { fill: #d97706; }
+      }
+    </style>
+  </defs>
+  <rect class="i-bg"  width="32" height="32" rx="7"/>
+  <rect class="i-cur" x="4"  y="5" width="9" height="22" rx="2.5"/>
+  <rect class="i-cur" x="19" y="5" width="9" height="22" rx="2.5"/>
+</svg>

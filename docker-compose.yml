@@ -1,0 +1,159 @@
+# Interlude in Docker: PostgreSQL, the web server and the worker, plus the optional
+# transcriber (profile "transcription"). See docs/setup.md.
+#
+#   cp .env.example .env      # set NAVIDROME_*, NAVIDROME_PODCAST_PATH, INTERLUDE_SECRET_KEY
+#   docker compose up -d --build
+#   open http://localhost:3331
+#
+# The web server and the worker reach Navidrome at NAVIDROME_BASE_URL. Navidrome on
+# this same machine is http://host.docker.internal:4533 (mapped to the host below, for
+# Linux too, where Navidrome must listen on more than 127.0.0.1). If your Navidrome name only resolves on your machine or LAN, add it
+# under extra_hosts as "navidrome.example:host-gateway" for both services.
+name: interlude
+
+x-interlude-env: &interlude-env
+  RUST_LOG: ${RUST_LOG:-info,lofty=error}
+  HTTP_TIMEOUT_SECS: ${HTTP_TIMEOUT_SECS:-30}
+  POSTGRES_URL: postgres://postgres:postgres@postgres:5432/interlude
+  NAVIDROME_BASE_URL: ${NAVIDROME_BASE_URL:?set NAVIDROME_BASE_URL in .env (your Navidrome address)}
+  NAVIDROME_USERNAME: ${NAVIDROME_USERNAME:?set NAVIDROME_USERNAME in .env (a Navidrome admin)}
+  NAVIDROME_PASSWORD: ${NAVIDROME_PASSWORD:?set NAVIDROME_PASSWORD in .env}
+  NAVIDROME_SUBSONIC_VERSION: ${NAVIDROME_SUBSONIC_VERSION:-1.16.1}
+  NAVIDROME_INSECURE_TLS: ${NAVIDROME_INSECURE_TLS:-false}
+  NAVIDROME_PODCAST_LIBRARY_ID: ${NAVIDROME_PODCAST_LIBRARY_ID:?set NAVIDROME_PODCAST_LIBRARY_ID in .env (the Podcasts library id; see docs/setup.md)}
+  NAVIDROME_PODCAST_LIBRARY_PATH: ${NAVIDROME_PODCAST_LIBRARY_PATH:-/podcasts}
+  NAVIDROME_PURGE_MISSING_PODCASTS: ${NAVIDROME_PURGE_MISSING_PODCASTS:-dry-run}
+  NAVIDROME_PURGE_MISSING_MAX: ${NAVIDROME_PURGE_MISSING_MAX:-100}
+  # Optional, for scripts (Authorization: Bearer). A request with it acts as the
+  # NAVIDROME_USERNAME account. Passed on only when set: Interlude refuses an empty key.
+  INTERLUDE_API_KEY:
+  TRANSCRIBER_BASE_URL: http://transcriber:8089
+  PODCAST_STAGING_DIR: /tmp/podcast-staging
+  # Two levels deep: the worker refuses to sweep a media folder closer to the root.
+  PODCAST_MEDIA_DIR: /data/podcasts
+  PODCAST_CHECK_INTERVAL_MINUTES: ${PODCAST_CHECK_INTERVAL_MINUTES:-30}
+  PODCAST_MAX_EPISODES_PER_FEED: ${PODCAST_MAX_EPISODES_PER_FEED:-10}
+  PODCAST_MAX_AGE_DAYS: ${PODCAST_MAX_AGE_DAYS:-30}
+  PODCAST_MAX_CONCURRENT_DOWNLOADS: ${PODCAST_MAX_CONCURRENT_DOWNLOADS:-5}
+  PODCAST_MAX_RETRY_ATTEMPTS: ${PODCAST_MAX_RETRY_ATTEMPTS:-4}
+  PODCAST_RETRY_BACKOFF_BASE_MINUTES: ${PODCAST_RETRY_BACKOFF_BASE_MINUTES:-5}
+  PODCAST_FEED_FETCH_TIMEOUT_SECONDS: ${PODCAST_FEED_FETCH_TIMEOUT_SECONDS:-30}
+  PODCAST_DOWNLOAD_TIMEOUT_SECONDS: ${PODCAST_DOWNLOAD_TIMEOUT_SECONDS:-600}
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: interlude
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d interlude"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # Builds or updates the database, then exits; the web server and the worker wait for it.
+  migrate:
+    image: ${INTERLUDE_IMAGE:-ghcr.io/pghaven/interlude:0.1.0}
+    build: .
+    command: ["/app/interlude", "migrate"]
+    environment: *interlude-env
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # Whisper transcription of podcast episodes.
+  transcriber:
+    # Optional: started only with the "transcription" profile
+    # (docker compose --profile transcription up -d, or COMPOSE_PROFILES=transcription).
+    profiles: ["transcription"]
+    image: ${INTERLUDE_TRANSCRIBER_IMAGE:-ghcr.io/pghaven/interlude-transcriber:0.1.0}
+    build:
+      context: ./transcriber
+      args:
+        WHISPER_MODEL_BUILD: ${WHISPER_MODEL:-small}
+    environment:
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      XDG_CACHE_HOME: /cache
+      # Whisper uses every core by default; two threads keep the host responsive.
+      OMP_NUM_THREADS: "${TRANSCRIBER_OMP_THREADS:-2}"
+      MKL_NUM_THREADS: "${TRANSCRIBER_OMP_THREADS:-2}"
+      MODEL_IDLE_TIMEOUT_SECS: "${MODEL_IDLE_TIMEOUT_SECS:-900}"
+    deploy:
+      resources:
+        limits:
+          cpus: "${TRANSCRIBER_CPU_LIMIT:-2.0}"
+          memory: "${TRANSCRIBER_MEM_LIMIT:-1600M}"
+    volumes:
+      # The worker copies each episode here before asking for its transcript.
+      - transcribe_tmp:/data/transcribe-tmp:ro
+      - whisper_cache:/cache
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8089/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    restart: unless-stopped
+
+  # Web UI and API.
+  interlude:
+    image: ${INTERLUDE_IMAGE:-ghcr.io/pghaven/interlude:0.1.0}
+    build: .
+    command: ["/app/interlude", "serve", "--port", "3331"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    # Loopback only by default. The web UI always needs a Navidrome sign-in, so
+    # INTERLUDE_BIND=0.0.0.0 is safe to serve the LAN (use https in front of it:
+    # the session cookie is Secure). INTERLUDE_API_KEY is only for scripts.
+    ports:
+      - "${INTERLUDE_BIND:-127.0.0.1}:${INTERLUDE_PORT:-3331}:3331"
+    environment:
+      <<: *interlude-env
+      # Required: generate one with openssl rand -base64 32
+      INTERLUDE_SECRET_KEY: ${INTERLUDE_SECRET_KEY:?set INTERLUDE_SECRET_KEY in .env (openssl rand -base64 32)}
+    volumes:
+      - ${NAVIDROME_PODCAST_PATH:?set NAVIDROME_PODCAST_PATH in .env}:/data/podcasts
+      - podcast_staging:/tmp/podcast-staging
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    restart: unless-stopped
+
+  # Downloads, processing and cleanup. Starts as root only to fix the staging
+  # volume's owner, then drops to the interlude user.
+  interlude-worker:
+    image: ${INTERLUDE_IMAGE:-ghcr.io/pghaven/interlude:0.1.0}
+    build: .
+    user: "0:0"
+    entrypoint: ["/app/scripts/interlude-worker-entrypoint.sh"]
+    command: ["/app/interlude-worker"]
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      <<: *interlude-env
+      # Temporary files, the transcriber's copies among them, go to the volume the
+      # transcriber can read, at the same path.
+      TMPDIR: /data/transcribe-tmp
+    volumes:
+      - ${NAVIDROME_PODCAST_PATH:?set NAVIDROME_PODCAST_PATH in .env}:/data/podcasts
+      - podcast_staging:/tmp/podcast-staging
+      - transcribe_tmp:/data/transcribe-tmp
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      transcriber:
+        condition: service_healthy
+        # Only when the transcription profile is on; the worker runs without it.
+        required: false
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  podcast_staging:
+  transcribe_tmp:
+  whisper_cache:

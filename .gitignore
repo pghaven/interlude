@@ -1,0 +1,15 @@
+.env
+.DS_Store
+/target
+.worktrees/
+.superpowers/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# native deployment
+native.env
+data/
+tmp/

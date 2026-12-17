@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sign in - Interlude</title>
+    <link rel="stylesheet" href="/style.css">
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+    <script src="/theme.js"></script>
+</head>
+<body>
+    <main class="login-card">
+        <h1>Sign in to Interlude</h1>
+        <form id="login-form">
+            <label for="username">Navidrome username</label>
+            <input id="username" name="username" type="text" autocomplete="username" autocapitalize="none" required autofocus>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+            <button id="login-btn" type="submit">Sign in</button>
+            <p id="login-error" class="error-message" role="alert" hidden></p>
+        </form>
+    </main>
+    <script src="/login.js"></script>
+</body>
+</html>

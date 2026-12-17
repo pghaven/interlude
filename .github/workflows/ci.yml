@@ -1,0 +1,42 @@
+# Public CI on GitHub: runs on each release pushed to the mirror. (Development and its
+# CI happen elsewhere; this proves the published tree builds and passes its tests.)
+# Every action is pinned to a commit, version in the comment.
+name: ci
+
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Rust toolchain (rust-toolchain.toml)
+        run: rustup show active-toolchain || rustup toolchain install
+
+      - name: Postgres 16 and ffmpeg
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q postgresql-16 ffmpeg lsof
+          # The test Postgres runs initdb with the en_US.UTF-8 locale.
+          sudo locale-gen en_US.UTF-8
+
+      - name: cargo fmt
+        run: cargo fmt --all --check
+
+      - name: cargo clippy
+        run: cargo clippy --workspace --all-targets -- -D warnings
+
+      - name: cargo test
+        run: cargo test --workspace
+
+      - name: database tests
+        env:
+          TEST_PG_BIN: /usr/lib/postgresql/16/bin
+        run: scripts/ci/with-test-postgres.sh scripts/ci/run-db-tests.sh

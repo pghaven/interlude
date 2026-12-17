@@ -1,0 +1,8 @@
+# SHA-384 of each applied migration, as databases record it (sqlx checks it at every start).
+# An applied migration must never change, not even a comment: a changed checksum stops
+# every binary at start (#39: a header comment edit failed the deploy). A new migration
+# adds its line here in the same PR.
+1 a4012f9b0a6bb865476e1a693414fcc52f0692cfb44f9b23b56cb50e5d55e95a9a68e97bdb87d0f868e0516812a957ea
+2 978bd6643592693c759de08b9d0c20db9b5925a02d723e9332a51bbd365f9b8438303fecfdb01d7917a4e33d14cb452b
+3 57dfc9bd7a370058e17c812aca7cf09fbca36d0aec286787b7f9e127de7db0f3f6abefd484c272aef0b5e42661ef603e
+4 d3950d22bebcb925bf06a63f0102bb48e43964d3edfb63fdfc7fba3a2ac485e4c67c7534651c999b0b373b5e638d5e00

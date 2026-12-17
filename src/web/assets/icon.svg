@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <defs>
+    <filter id="i-glow" x="-100%" y="-10%" width="300%" height="120%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <linearGradient id="cl" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#d97706"/>
+      <stop offset="100%" stop-color="#fbbf24"/>
+    </linearGradient>
+    <linearGradient id="cr" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+    <style>
+      .i-bg  { fill: #2a221c; }
+      .i-cl  { fill: url(#cl); }
+      .i-cr  { fill: url(#cr); }
+      .i-gap { fill: #1a1612; }
+      .i-edg { fill: #fbbf24; opacity: 0.6; }
+      .i-spt { fill: #f59e0b; opacity: 0.18; }
+      @media (prefers-color-scheme: light) {
+        .i-bg  { fill: #fde68a; }
+        .i-cl  { fill: #d97706; }
+        .i-cr  { fill: #d97706; }
+        .i-gap { fill: #fef7ed; }
+        .i-edg { opacity: 0; }
+        .i-spt { opacity: 0; }
+      }
+    </style>
+  </defs>
+  <rect  class="i-bg"  width="128" height="128" rx="28"/>
+  <rect  class="i-cl"  x="14" y="18" width="36" height="92" rx="5"/>
+  <rect  class="i-cr"  x="78" y="18" width="36" height="92" rx="5"/>
+  <rect  class="i-gap" x="50" y="18" width="28" height="92"/>
+  <rect  class="i-edg" x="47" y="18" width="6"  height="92" filter="url(#i-glow)"/>
+  <rect  class="i-edg" x="75" y="18" width="6"  height="92" filter="url(#i-glow)"/>
+  <ellipse class="i-spt" cx="64" cy="106" rx="12" ry="4"   filter="url(#i-glow)"/>
+</svg>
